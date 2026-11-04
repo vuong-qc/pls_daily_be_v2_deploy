@@ -7,7 +7,7 @@ from src.constant.session_url_constant import SessionUrlEnum
 from src.database import init_db, client
 from src.services.debounce_notification_service import build_debounced_notification_service
 logger = logging.getLogger(__name__)
-
+logging.basicConfig(level=logging.INFO)
 async def call_internal_api(api_url: str, task_name: str):
     headers = {
         "x-internal-key": settings.INTERNAL_API_KEY
@@ -48,6 +48,11 @@ async def remind_submit_report(ctx):
 async def flush_debounced_noti_task(ctx):
     await ctx["debounced_noti_service"].flush_due()
 
+# 1h sáng mỗi ngày: đặt lịch nhắc checkin/checkout theo ca làm của từng user
+async def setup_session_reminders_task(ctx):
+    await ctx["debounced_noti_service"].setup_session_reminders()
+    logger.info('setup session reminders...')
+
 
 async def startup(ctx):
     await init_db()  # worker cần kết nối Mongo để lấy chatbot token
@@ -82,4 +87,6 @@ class WorkerSettings:
         cron(remind_submit_report, hour=settings.HOUR_REMIND_REPORT, minute=settings.MINUTE_REMIND_REPORT, weekday=settings.DAY_REMIND_REPORT),
 
         cron(flush_debounced_noti_task, second=set(range(0, 60, 10))),
+
+        cron(setup_session_reminders_task, hour=1, minute=0),
     ]

@@ -107,3 +107,5 @@ class BeanieUserRepository(UserRepository):
         return list_user
     async def get_all_user_department(self, departments: list[str]):
         return await UserDocument.find(In(UserDocument.department, departments)).to_list()
+    async def get_all_user(self):
+        return await UserDocument.find(UserDocument.status == UserStatusEnum.ACTIVE.value).to_list()

@@ -68,9 +68,13 @@ class UserService:
     async def get_list_user(self, filters: FilterUserModel):
         list_user, total = await self.user_repository.get_list_users(filters.model_dump(exclude_unset=True))
         return ResponsePaginatedModel(data=list_user, total=total, offset=filters.offset)
+
     async def get_user_by_email(self, email:str):
         user = await self.user_repository.get_user_by_email(email)
         if not user:
             raise ExceptionUserNotFound()
         return ResponseModel(data=user)
 
+    async def get_all_user(self):
+        users = await self.user_repository.get_all_user()
+        return users

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from src.models.shift_schedule.request.filter_shift_schedule_model import FilterShiftScheduleModel
+from src.models.shift_schedule.request.filter_shift_schedule_model import FilterShiftScheduleModel, \
+    FilterAllShiftSchedulesModel
 from src.models.shift_schedule.shift_schedule_document import ShiftScheduleDocument
 
 class ShiftScheduleRepository(ABC):
@@ -21,4 +22,8 @@ class ShiftScheduleRepository(ABC):
 
     @abstractmethod
     async def get_shift_schedule_by_id(self, shift_schedule_id: str)->ShiftScheduleDocument|None:
+        pass
+
+    @abstractmethod
+    async def get_all_shift_schedules(self, filters: FilterAllShiftSchedulesModel)->list[ShiftScheduleDocument]:
         pass

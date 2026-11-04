@@ -356,6 +356,71 @@ class SessionService:
 
         return
 
+    async def remind_checkin_schedule(self, filters: FilterSessionModel):
+        # remind for a single user: filters.user_id, sessions from start of today until now
+        if not filters.user_id:
+            return
+        if not filters.start_time:
+            filters.start_time = DateTimeUtil.get_start_time_today()
+        filters.limit = 1
+        filters.offset = 0
+        list_sessions, total = await self.session_repository.get_list_session(filters)
+        if total > 0:
+            # user already checked in today
+            return
+
+        await self._remind_user(filters.user_id, FormatContentGgChatAPI.format_content_remind_checkin, check_daily_checkin=True)
+
+    async def remind_checkout_schedule(self, filters: FilterSessionModel):
+        # remind for a single user who still has an open session today
+        if not filters.user_id:
+            return
+        if not filters.start_time:
+            filters.start_time = DateTimeUtil.get_start_time_today()
+        filters.status = [SessionStatusEnum.NEW, SessionStatusEnum.IN_PROGRESS]
+        filters.limit = 1
+        filters.offset = 0
+        _, total = await self.session_repository.get_list_session(filters)
+        if total == 0:
+            return
+
+        await self._remind_user(filters.user_id, FormatContentGgChatAPI.format_content_remind_checkout)
+
+    async def _remind_user(self, user_id: str, format_content, check_daily_checkin: bool = False):
+        # only active users are returned
+        list_user = await self.user_repository.get_all_user_match_id([user_id])
+        users_remind = [user for user in list_user if UserRole.TASKER in user.roles
+                        and (user.daily_checkin or not check_daily_checkin)]
+        if not users_remind:
+            return
+        logger.info("remind user: %s", user_id)
+
+        filter_chat_token_master = FilterChatbotTokenModel(offset=0, limit=1, type=[ChatbotTypeEnum.MASTER.value])
+        chat_master_token, _ = await self.chatbot_token_repository.get_list_chatbot_tokens(filter_chat_token_master)
+
+        list_departments = set()
+        for user in users_remind:
+            if user.department:
+                list_departments.update(f"DEPARTMENT_{department}" for department in user.department)
+
+        dict_departments = dict()
+        if list_departments:
+            filter_chat_token = FilterChatbotTokenModel(offset=0, limit=100, position=list(list_departments),
+                                                        type=[ChatbotTypeEnum.DEFAULT])
+            chat_token, _ = await self.chatbot_token_repository.get_list_chatbot_tokens(filter_chat_token)
+            for token in chat_token:
+                dict_departments[token.position.removeprefix("DEPARTMENT_")] = token
+
+        for user in users_remind:
+            content = format_content(user.name)
+            if chat_master_token:
+                GgChatWebhookUtil.call_webhook(content, chat_master_token[0].space_id, chat_master_token[0].key,
+                                               chat_master_token[0].token)
+            for department in user.department or []:
+                token = dict_departments.get(department)
+                if token:
+                    GgChatWebhookUtil.call_webhook(content, token.space_id, token.key, token.token)
+
     async def _check_dif_date(self,start_time: datetime|None, end_time: datetime|None ):
         local_tz = ZoneInfo(settings.TZ)
         local_start = start_time.astimezone(local_tz)

@@ -87,3 +87,21 @@ class DebounceQueueRepository:
                 # xảy ra khi tên nhóm còn trong DUE_SET nhưng dữ liệu đã hết hạn / đã được lần flush trước gửi rồi
                 continue
             yield json.loads(meta), [json.loads(e) for e in entries]
+
+    async def schedule(self, key: str, entry: dict, meta: dict, send_at: float):
+        """Hẹn gửi vào đúng thời điểm send_at (epoch giây), không debounce.
+
+        Gọi lại với cùng key sẽ ghi đè lịch cũ nên cronjob chạy lại không bị gửi trùng.
+        """
+        entries_key = f"debounce:entries:{key}"
+        meta_key = f"debounce:meta:{key}"
+        ttl = max(int(send_at - time.time()), 0) + DATA_TTL_SECONDS
+
+        async with self.redis.pipeline(transaction=True) as pipe:
+            pipe.delete(entries_key)
+            pipe.rpush(entries_key, json.dumps(entry, default=str))
+            pipe.set(meta_key, json.dumps(meta, default=str))
+            pipe.expire(entries_key, ttl)
+            pipe.expire(meta_key, ttl)
+            pipe.zadd(DUE_SET, {key: send_at})
+            await pipe.execute()

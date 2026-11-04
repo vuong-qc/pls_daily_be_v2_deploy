@@ -61,3 +61,20 @@ class DateTimeUtil:
         return datetime.fromtimestamp(ts_ms / 1000, tz=ZoneInfo(settings.TZ)).strftime(
             "%Y-%m-%d"
         )
+    @staticmethod
+    def get_timestamp(
+            hour: int,
+            minute: int = 0,
+            second: int = 0,
+            timezone: str = settings.TZ,
+    ) -> int:
+        now = datetime.now(ZoneInfo(timezone))
+
+        target_time = now.replace(
+            hour=hour,
+            minute=minute,
+            second=second,
+            microsecond=0
+        )
+
+        return int(target_time.timestamp())

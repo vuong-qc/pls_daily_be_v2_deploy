@@ -32,3 +32,6 @@ class UserRepository(ABC):
     @abstractmethod
     async def get_all_user_department(self, departments: list[str]):
         pass
+    @abstractmethod
+    async def get_all_user(self):
+        pass

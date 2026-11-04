@@ -1,10 +1,11 @@
 from beanie import PydanticObjectId
-from beanie.operators import Set, GTE, LTE
+from beanie.operators import Set, GTE, LTE, In
 
 from src.repositories.shift_schedule.shift_schedule_repository import ShiftScheduleRepository
-from src.models.shift_schedule.request.filter_shift_schedule_model import FilterShiftScheduleModel
+from src.models.shift_schedule.request.filter_shift_schedule_model import FilterShiftScheduleModel, FilterAllShiftSchedulesModel
 from src.models.shift_schedule.shift_schedule_document import ShiftScheduleDocument
-
+import logging
+logger = logging.getLogger(__name__)
 class BeanieShiftScheduleRepository(ShiftScheduleRepository):
     async def create_shift_schedule(self, data: dict)-> ShiftScheduleDocument:
         shift_schedule = ShiftScheduleDocument(**data)
@@ -41,3 +42,13 @@ class BeanieShiftScheduleRepository(ShiftScheduleRepository):
 
     async def get_shift_schedule_by_id(self, shift_schedule_id: str)->ShiftScheduleDocument|None:
         return await ShiftScheduleDocument.get(shift_schedule_id)
+
+    async def get_all_shift_schedules(self, filters: FilterAllShiftSchedulesModel)->list[ShiftScheduleDocument]:
+        filter_dump = filters.model_dump(exclude_unset=True)
+        if filters.user_id:
+            filter_dump.update(
+                In(ShiftScheduleDocument.user_id, filter_dump.pop('user_id', [])),
+            )
+        query = ShiftScheduleDocument.find(filter_dump)
+        logger.info("get_all_shift_schedules")
+        return await query.to_list()

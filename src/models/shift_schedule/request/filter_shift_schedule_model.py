@@ -11,3 +11,8 @@ class FilterShiftScheduleModel(BaseModel):
     end_time: Optional[int] = None
     offset: Optional[int] = Field(default=None)
     limit: Optional[int] = Field(default=None, le=100)
+
+class FilterAllShiftSchedulesModel(BaseModel):
+    user_id: Optional[list[str]] = None
+    weekday: Optional[WeekdayEnum] = None
+    status: Optional[ShiftScheduleStatus] = None
