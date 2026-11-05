@@ -80,10 +80,10 @@ services:
     container_name: checkin_worker
     command: arq src.worker.WorkerSettings
     depends_on:
-      - redis
-      - app # Đảm bảo container api được khởi động trước worker
-    env_file:
-      - .env
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
 volumes:
   mongo_data:

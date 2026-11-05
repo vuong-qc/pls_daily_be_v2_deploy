@@ -264,8 +264,9 @@ echo "Target port: ${target_port}"
 
 export APP_IMAGE
 check_build_disk
-compose up -d mongodb
+compose up -d mongodb redis
 wait_for_service_state mongodb 90
+wait_for_service_state redis 60
 compose_bg up -d --build --no-deps --force-recreate "$target_service"
 
 if ! wait_for_local_http "http://127.0.0.1:${target_port}${HEALTHCHECK_PATH}" 90; then
@@ -326,6 +327,13 @@ if ! wait_for_public_blocked "Public OpenAPI" "$public_openapi_url" 30 "$PROD_DO
 fi
 
 printf '%s\n' "$target_color" > "$active_color_file"
+
+# Worker reuses the image just built for the target slot.
+compose up -d --no-deps --force-recreate worker
+if ! wait_for_service_state worker 60; then
+  echo "Worker failed to start" >&2
+  exit 1
+fi
 
 legacy_app_container="$(compose ps -q app 2>/dev/null || true)"
 if [ -n "$legacy_app_container" ]; then
