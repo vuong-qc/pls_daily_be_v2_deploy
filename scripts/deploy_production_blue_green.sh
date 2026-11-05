@@ -262,8 +262,25 @@ echo "Target color: ${target_color}"
 echo "Target service: ${target_service}"
 echo "Target port: ${target_port}"
 
+# Remove containers that hold our names but were not created by this compose
+# project (e.g. started manually), otherwise compose fails with a name conflict.
+remove_unmanaged_container() {
+  name="$1"
+  service="$2"
+  if ! sudo docker inspect "$name" >/dev/null 2>&1; then
+    return 0
+  fi
+  labels="$(sudo docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}/{{ index .Config.Labels "com.docker.compose.service" }}' "$name" 2>/dev/null || true)"
+  if [ "$labels" != "${PROD_COMPOSE_PROJECT_NAME}/${service}" ]; then
+    echo "Removing unmanaged container ${name} (labels: ${labels:-none})"
+    sudo docker rm -f "$name" >/dev/null
+  fi
+}
+
 export APP_IMAGE
 check_build_disk
+remove_unmanaged_container "${PROD_COMPOSE_PROJECT_NAME}-redis-1" redis
+remove_unmanaged_container checkin_worker worker
 compose up -d mongodb redis
 wait_for_service_state mongodb 90
 wait_for_service_state redis 60
