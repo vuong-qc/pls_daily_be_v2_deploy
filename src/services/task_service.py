@@ -490,7 +490,7 @@ class TaskService:
             list_tasks.append(task)
             list_task_id.append(str(task.id))
 
-        task_with_count_status = await self.task_repository.count_items_by_parent_status(list_task_id, [TaskStatusEnum.NEW.value, TaskStatusEnum.PROCESSING.value, TaskStatusEnum.LATE.value, TaskStatusEnum.DONE.value])
+        task_with_count_status = await self.task_repository.count_items_by_parent_status(list_task_id, [TaskStatusEnum.NEW.value, TaskStatusEnum.PROCESSING.value, TaskStatusEnum.DONE.value])
         print("test",task_with_count_status)
 
         total_done_tasks = 0
@@ -509,8 +509,8 @@ class TaskService:
                 response.percent_process = count_done / total_subtask if total_subtask > 0 else 0
                 if task.status == TaskStatusEnum.DONE.value:
                     total_done_tasks += 1
-                    total_point_done_tasks += task.point
-                total_point += task.point
+                    total_point_done_tasks += task.point or 0
+                total_point += task.point or 0
                 list_response.append(response)
         return ResponseSprintStatisticTask(data=list_response, total=len(list_response), total_point=total_point, total_point_done_tasks=total_point_done_tasks, total_done_tasks=total_done_tasks,offset=0)
 

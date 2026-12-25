@@ -220,9 +220,9 @@ class SprintService:
                 response.percent_process = count_done / total_subtask if total_subtask > 0 else 0
                 if task.status == TaskStatusEnum.DONE.value:
                     total_done_tasks += 1
-                    total_point_done_tasks += task.point
+                    total_point_done_tasks += task.point or 0
                     response.percent_process = 1
-                total_point += task.point
+                total_point += task.point or 0
                 list_response.append(response)
         if sprint_res.statistic_user_task is None:
             sprint_res.statistic_user_task = {

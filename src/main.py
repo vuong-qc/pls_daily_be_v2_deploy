@@ -81,6 +81,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s  %(levelname)-8s  %(name)s  %(message)s",
 )
+logger = logging.getLogger(__name__)
 
 
 
@@ -91,6 +92,21 @@ class ProxyHeadersMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
+class UnhandledExceptionMiddleware(BaseHTTPMiddleware):
+    """Turn unhandled errors into a 500 inside CORSMiddleware.
+
+    Starlette runs the `Exception` handler outside every user middleware, so its
+    response has no CORS headers and browsers report the 500 as a CORS error.
+    """
+    async def dispatch(self, request: Request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            logger.exception("Unhandled error: %s %s", request.method, request.url.path)
+            return await unhandled_exception_handler(request, exc)
+
+
+app.add_middleware(UnhandledExceptionMiddleware)
 app.add_middleware(ProxyHeadersMiddleware)
 
 app.add_middleware(
@@ -123,7 +139,7 @@ async def exception_handler(request: Request, exc: HTTPException):
                             ).model_dump()
                         )
 @app.exception_handler(Exception)
-async def exception_handler(request: Request, exc: Exception):
+async def unhandled_exception_handler(request: Request, exc: Exception):
      # http exception
     if isinstance(exc, HTTPException):
         status_code = exc.status_code

@@ -266,7 +266,7 @@ class SessionService:
             for subtask in parent.children:
                 if subtask.status == TaskStatusEnum.DONE:
                     count_subtask_done += 1
-            parent.estimated_point = math.floor(count_subtask_done / len(all_subtasks) * parent.point + 0.5) if count_subtask_done else 0
+            parent.estimated_point = math.floor(count_subtask_done / len(all_subtasks) * (parent.point or 0) + 0.5) if count_subtask_done else 0
         return all_parents
 
     async def remind_checkin(self):
@@ -514,7 +514,7 @@ class SessionService:
             percent_process = subtask_done_map[key]/len(all_subtasks) if len(all_subtasks) > 0 else 0
             parent_map[key].percent_process = percent_process
             # print("percent_process:", parent_map[key].percent_process)
-            parent_map[key].estimated_point = math.floor(percent_process * parent_map[key].point + 0.5)
+            parent_map[key].estimated_point = math.floor(percent_process * (parent_map[key].point or 0) + 0.5)
             # print("check task",parent_map[key].estimated_point)
             parent_map[key].total_subtask = len(all_subtasks)
 
