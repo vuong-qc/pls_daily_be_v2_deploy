@@ -5,6 +5,7 @@ from src.configs import settings
 from src.enums.user_role_enum import UserRole
 from src.models.task.response.task_response_model import TaskResponse
 from src.models.work_item.request.filter_work_item import FilterWorkItemModel
+from src.models.work_item.work_item_document import WorkItemDocument
 from src.repositories.session.session_repository import SessionRepository
 from src.models.session.request.filter_session_model import FilterSessionModel, FilterCheckInSessionModel, \
     FilterSessionByDateRangeModel
@@ -243,6 +244,17 @@ class SessionService:
             list_title.append(work_item.title)
             list_data.append(TaskResponse.model_validate(work_item))
 
+    async def _get_parent_task(self, subtask: WorkItemDocument) -> TaskResponse | None:
+        # parent_model is None when the link was never saved, and stays a Link when the
+        # parent no longer exists. One such subtask must not fail the whole request.
+        parent = subtask.parent_model
+        if not isinstance(parent, WorkItemDocument):
+            parent = await self.work_item_repository.get_work_item_by_id(subtask.parent) if subtask.parent else None
+        if not parent:
+            logger.warning("skip subtask %s: parent task %s not found", subtask.id, subtask.parent)
+            return None
+        return TaskResponse.model_validate(parent)
+
     async def _handle_subtask_form_checkout(self, list_subtask: list):
         parent_map = dict()
         list_subtask_filter = FilterWorkItemModel(list_ids=list_subtask, offset=0, limit=len(list_subtask))
@@ -251,7 +263,9 @@ class SessionService:
         for subtask in list_subtask_data:
             parent_id = subtask.parent
             if parent_id not in parent_map:
-                parent_obj = TaskResponse.model_validate(subtask.parent_model)
+                parent_obj = await self._get_parent_task(subtask)
+                if not parent_obj:
+                    continue
                 parent_obj.children = []
                 parent_map[parent_id] = parent_obj
                 logging.info(" case subtask of story: %s", subtask)
@@ -498,7 +512,9 @@ class SessionService:
         for subtask in list_subtask:
             task_id = subtask.parent
             if task_id not in parent_map:
-                task_obj = TaskResponse.model_validate(subtask.parent_model)
+                task_obj = await self._get_parent_task(subtask)
+                if not task_obj:
+                    continue
                 task_obj.children = []
                 parent_map[task_id] = task_obj
                 subtask_done_map[task_id] = 1 if subtask.status == TaskStatusEnum.DONE else 0
